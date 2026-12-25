@@ -1,39 +1,93 @@
-# RAG Service with FastAPI and pgvector
+# Emerald RAG: a support bot that knows when not to answer
 
 [Bahasa Indonesia](README.id.md)
 
-A customer service RAG API for a fictional office supply company, built on open-source models only. Documents go into PostgreSQL with pgvector, candidates are re-scored by a cross-encoder reranker, a fine-tuned Indonesian Llama 3.1 8B writes the answer, and every answer passes through guardrails before it is sent or cached. Likes, dislikes and regenerations are stored and shown on a small dashboard.
+Customer service RAG for a fictional office supply store, in Indonesian. FastAPI and pgvector retrieve, a reranker decides whether the documents cover the question, a language model answers, and a number check blocks prices or durations that are not in the source. The web console shows every score behind each decision.
+
+![Console](docs/console.png)
+
+## What is in the app
+
+| Page | What it shows |
+|---|---|
+| Overview | The measured case for reranking: cosine similarity against reranker scores on nine questions |
+| Console | Chat with a live trace: retrieved chunks, scores, threshold, guardrail verdict and timings |
+| Knowledge | Every chunk the assistant may answer from, plus admin-only upload |
+| Analytics | Likes, dislikes and regenerations per day |
+
+## Two ways to run the models
+
+| | Web app (`backend/`, `frontend/`) | Self-hosted (`local/`) |
+|---|---|---|
+| Embeddings | gemini-embedding-001 (768 dim) | nomic-embed-text-v1.5 |
+| Reranker | jina-reranker-v2-base-multilingual | bge-reranker-v2-m3 |
+| Language model | gpt-oss-20b on Groq, Gemini as backup | Llama 3.1 8B fine-tuned for Indonesian |
+| Runs on | Vercel | A GPU (Colab) |
+
+The measured results below come from the self-hosted version. Scores from a different model are on a different scale, so the web app needs its own threshold (see Calibrate).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Q[Question] --> N[Normalize text]
-    N --> C{Exact-match<br/>cache hit?}
+    Q[Question] --> C{Cached?}
     C -- yes --> A[Answer]
-    C -- no --> E[nomic-embed<br/>search_query prefix]
-    E --> V[(pgvector<br/>HNSW cosine<br/>top 10)]
-    V --> R[bge-reranker-v2-m3]
-    R --> T{score >= RERANK_THRESHOLD?}
-    T -- no --> F[Refusal, LLM not called]
-    T -- yes --> L[Llama 3.1 8B<br/>Alpaca prompt, top 3 chunks]
-    L --> G[Clean answer +<br/>number grounding check]
+    C -- no --> E[Embed]
+    E --> V[(pgvector HNSW<br/>top 10)]
+    V --> R[Reranker]
+    R --> T{Above threshold?}
+    T -- no --> F[Refusal, no model call]
+    T -- yes --> L[Language model<br/>top 3 chunks]
+    L --> G[Number check]
     G --> A
-    A --> S[(chat_history,<br/>cached_chat,<br/>analytics)]
 ```
 
-## Endpoints
+## Demo mode
+
+With no environment variables the app still works: documents are held in memory, search and gating use keyword matching, and answers are sentences quoted from the source. The header says "Demo mode", so nobody mistakes it for the full pipeline. History and feedback are lost on restart.
+
+## Deploy to Vercel
+
+1. Import this repository in Vercel. `vercel.json` defines two [Services](https://vercel.com/docs/services) (in beta): Next.js and FastAPI on one domain.
+2. Deploy. It starts in demo mode.
+3. For the full pipeline, add the variables from [`.env.example`](.env.example) in Project Settings and redeploy.
+4. Load the documents into the database once:
+
+```bash
+curl -X POST https://YOUR-APP.vercel.app/api/admin/seed -H "X-API-Key: $ADMIN_API_KEY"
+```
+
+## Calibrate
+
+```bash
+cd backend
+export GEMINI_API_KEY=... JINA_API_KEY=...
+python scripts/calibrate.py
+```
+
+Put the suggested `RERANK_THRESHOLD` in Vercel. Until then the default is 0.1, the trace says it is uncalibrated, and the model's own "not in the context" reply acts as a second gate.
+
+## Run locally
+
+```bash
+cd backend && pip install -r requirements-dev.txt && uvicorn main:app --port 8000
+cd frontend && npm install && npm run dev      # second terminal, http://localhost:3000
+cd backend && pytest
+```
+
+## API
+
+Interactive reference at `/api/docs`.
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /add_knowledge` | Upload a TXT or PDF, chunk it and store the embeddings. Requires the `X-API-Key` header. |
-| `GET /search` | Debug view: cosine and reranker scores for a query, used to calibrate the threshold. |
-| `POST /chat` | Answer a question. Served from the cache when the normalized question was answered before. |
-| `POST /react` | Like or dislike an answer. A dislike removes that answer from the cache. |
-| `POST /regenerate` | Generate a new answer (temperature 0.7) and replace the cached one. |
-| `GET /all-reactions` | Reaction data for the dashboard. |
+| `POST /api/chat` | Answer a question, with the trace |
+| `POST /api/regenerate`, `POST /api/react` | Feedback; a dislike or regeneration clears the cached answer |
+| `GET /api/search` | Scores only, for debugging |
+| `GET /api/knowledge`, `GET /api/stats`, `GET /api/health` | Data for the pages |
+| `POST /api/add_knowledge`, `POST /api/admin/seed` | Require the `X-API-Key` header |
 
-## Results
+## Measured results (self-hosted version)
 
 All numbers come from the executed notebook, run on a Colab NVIDIA A100 40GB GPU.
 
@@ -74,66 +128,26 @@ With identical retrieved context, a prompt that gave the model a fixed refusal s
 
 After a dislike on the cached garansi answer, the next request was generated again (not served from cache), and `/regenerate` replaced the cache entry.
 
-### Reaction dashboard
-
-![Reactions per day](images/reaction-dashboard.png)
-
-Days without reactions are filled with zero, so the chart does not draw a line across empty days. The Streamlit version is in `st_app.py`.
-
 ## Guardrails
 
-- **Refusal is decided by the reranker.** Questions below `RERANK_THRESHOLD` get a fixed refusal without calling the LLM.
-- **Answer cleaning.** A copy of the question at the start of an answer, repeated sentences, and a sentence cut off by `max_tokens` are removed. `repeat_penalty=1.15` keeps the model from looping.
-- **Number grounding.** If an answer contains a number (price, duration, quantity) that does not appear in the retrieved context, it is replaced with the refusal and not cached.
-- **Cache hygiene.** Only substantive answers are cached. Refusals, empty answers and answers that only repeat the question are not.
+- **Refusal at the gate.** Nothing above the threshold means a fixed refusal and no model call.
+- **Refusal by the model.** The web app also lets the model reply that the context has no answer.
+- **Number grounding.** Every number in an answer must appear in the retrieved text. A quantity the customer typed may be echoed back; a price may not.
+- **Cache hygiene.** Refusals are never cached, and disliked answers are removed.
+- **Public endpoints.** Questions are limited to 500 characters and 30 requests per minute per client on each server instance.
 
 ## Limitations
 
-- The model sometimes adds information nobody asked for: the return answer also mentions the warranty, and the ink answer lists other products.
-- `repeat_penalty` prevents loops but can cause small typos on frequent words (for example "retun" instead of "retur").
-- The number check only verifies that a number *appears* in the context, not that it is used correctly.
-- The reranker threshold was calibrated on nine questions. The discount question (0.0229) sits only just above 0.01, so a differently worded version could be rejected.
-- Even at temperature 0, the same prompt can produce different answers between calls on the GPU.
-- The cache is exact-match after lowercasing and whitespace normalization; paraphrased questions miss it.
-- Only `/add_knowledge` is protected. The other endpoints, and the PostgreSQL instance inside Colab (password `postgres`, gone when the runtime stops), are for practice, not production.
-
-## Run it
-
-**In Colab:** open `rag_service_fastapi_pgvector.ipynb` with a GPU runtime and run it top to bottom. It installs PostgreSQL and builds pgvector inside the runtime, and tests the API with FastAPI's `TestClient`. Upload `data/katalog_produk_emerald.pdf` when asked, then fill in `RERANK_THRESHOLD` from the calibration table.
-
-**Locally** (PostgreSQL with the pgvector extension required):
-
-```bash
-pip install -r requirements.txt
-export DB_PASSWORD=...          # plus DB_NAME, DB_USER, DB_HOST, DB_PORT if needed
-export ADMIN_API_KEY=...        # required for /add_knowledge
-export RERANK_THRESHOLD=0.01
-python init_db.py
-uvicorn app:app --port 8000
-streamlit run st_app.py         # in another terminal
-```
-
-For GPU inference, install `llama-cpp-python` with `CMAKE_ARGS="-DGGML_CUDA=on"`.
-
-## Files
-
-| File | Contents |
-|---|---|
-| `rag_service_fastapi_pgvector.ipynb` | Full run in Colab, with outputs |
-| `app.py` | FastAPI application |
-| `init_db.py` | Creates the database, tables and HNSW index |
-| `config.py` | Database settings from environment variables |
-| `st_app.py` | Streamlit reaction dashboard |
-| `data/katalog_produk_emerald.pdf` | Synthetic product catalog |
+- The hosted models in the web app have not been evaluated on a labelled set yet; only the self-hosted numbers above are measured.
+- The number check verifies that a number appears in the context, not that it is used correctly.
+- The reranker threshold was calibrated on nine questions, which is too few to generalise.
+- The cache is exact-match after lowercasing, so paraphrases miss it.
+- The rate limit is per instance. Use provider spending limits as the real safeguard.
+- Keyword demo mode only understands wording close to the documents.
 
 ## Data
 
-- Three short FAQ texts (warranty, returns, shipping), written inline in the notebook.
-- `data/katalog_produk_emerald.pdf`: a synthetic catalog for a fictional company, created for this project, with 17 office products and a page of purchase terms including the return procedure. Products and prices are not real.
-
-## Tech stack
-
-FastAPI · PostgreSQL 16 + pgvector 0.8.0 · llama-cpp-python (CUDA) · Llama 3.1 8B fine-tuned for Indonesian (GGUF) · nomic-embed-text-v1.5 · bge-reranker-v2-m3 · sentence-transformers · Streamlit · Google Colab
+Three short FAQ texts and a synthetic PDF catalog of 17 office products, all written for this project. The company, products and prices are not real.
 
 ## License
 
