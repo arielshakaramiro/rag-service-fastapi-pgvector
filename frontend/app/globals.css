@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #07181c;
+  --color-panel: #0c242a;
+  --color-raise: #123037;
+  --color-line: #1e3f46;
+  --color-text: #e9f3f1;
+  --color-muted: #93adab;
+  --color-pass: #45d6a0;
+  --color-stop: #ff7350;
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
+}
+
+html { color-scheme: dark; }
+body { background: var(--color-ink); color: var(--color-text); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
+:focus-visible { outline: 2px solid var(--color-pass); outline-offset: 3px; }
+.num { font-variant-numeric: lining-nums; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 1.1rem;
+  border-radius: 0.5rem; border: 1px solid var(--color-line); font-weight: 600; font-size: 0.925rem; transition: border-color .15s, background-color .15s; }
+.btn:hover:not(:disabled) { border-color: var(--color-muted); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-primary { background: var(--color-text); border-color: var(--color-text); color: var(--color-ink); }
+.btn-primary:hover:not(:disabled) { background: #fff; }
+.field { width: 100%; min-height: 2.75rem; border-radius: 0.5rem; border: 1px solid var(--color-line); background: var(--color-ink); padding: 0 0.85rem; }
+.field::placeholder { color: var(--color-muted); }
+
+.dot { transition: left .6s cubic-bezier(.3,.7,.2,1), background-color .3s; }
+@keyframes blink { 50% { opacity: .3; } }
+.pending { animation: blink 1s infinite; }
+@media (prefers-reduced-motion: reduce) { .dot { transition: none; } .pending { animation: none; } }
