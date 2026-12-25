@@ -1,0 +1,1 @@
+Proses retur barang maksimal 7 hari setelah barang diterima. Barang harus dalam kondisi asli dan menyertakan bukti pembelian.
