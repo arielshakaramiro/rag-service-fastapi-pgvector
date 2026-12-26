@@ -1,39 +1,65 @@
-# RAG Service dengan FastAPI dan pgvector
+# Emerald RAG: bot customer service yang tahu kapan tidak menjawab
 
 [English](README.md)
 
-API customer service berbasis RAG untuk perusahaan alat tulis kantor fiktif, dibangun sepenuhnya dengan model open source. Dokumen disimpan di PostgreSQL dengan pgvector, kandidat hasil pencarian dinilai ulang oleh reranker cross-encoder, jawaban ditulis oleh Llama 3.1 8B yang di-fine-tune untuk bahasa Indonesia, dan setiap jawaban melewati guardrail sebelum dikirim atau di-cache. Like, dislike, dan regenerate disimpan lalu ditampilkan di dashboard sederhana.
+RAG customer service untuk toko perlengkapan kantor fiktif, dalam Bahasa Indonesia. FastAPI dan pgvector mengambil kandidat, reranker memutuskan apakah dokumen mencakup pertanyaannya, model bahasa menjawab, lalu pemeriksaan angka memblokir harga atau durasi yang tidak ada di sumber. Konsol web menampilkan semua skor di balik setiap keputusan.
 
-## Arsitektur
+![Konsol](docs/console.png)
 
-```mermaid
-flowchart LR
-    Q[Pertanyaan] --> N[Normalisasi teks]
-    N --> C{Ada di cache<br/>exact-match?}
-    C -- ya --> A[Jawaban]
-    C -- tidak --> E[nomic-embed<br/>prefix search_query]
-    E --> V[(pgvector<br/>HNSW cosine<br/>top 10)]
-    V --> R[bge-reranker-v2-m3]
-    R --> T{skor >= RERANK_THRESHOLD?}
-    T -- tidak --> F[Penolakan, LLM tidak dipanggil]
-    T -- ya --> L[Llama 3.1 8B<br/>prompt Alpaca, top 3 chunk]
-    L --> G[Pembersihan jawaban +<br/>pemeriksaan angka]
-    G --> A
-    A --> S[(chat_history,<br/>cached_chat,<br/>analytics)]
+## Halaman
+
+| Halaman | Isi |
+|---|---|
+| Overview | Bukti terukur kenapa perlu reranking: cosine similarity dibanding skor reranker pada sembilan pertanyaan |
+| Console | Chat dengan trace langsung: chunk, skor, threshold, keputusan guardrail, dan waktu proses |
+| Knowledge | Semua chunk yang boleh dipakai untuk menjawab, plus unggah khusus admin |
+| Analytics | Like, dislike, dan regenerate per hari |
+
+## Dua cara menjalankan model
+
+| | Web app (`backend/`, `frontend/`) | Self-hosted (`local/`) |
+|---|---|---|
+| Embedding | gemini-embedding-001 (768 dimensi) | nomic-embed-text-v1.5 |
+| Reranker | jina-reranker-v2-base-multilingual | bge-reranker-v2-m3 |
+| Model bahasa | gpt-oss-20b di Groq, cadangan Gemini | Llama 3.1 8B fine-tune bahasa Indonesia |
+| Berjalan di | Vercel | GPU (Colab) |
+
+Angka hasil di bawah berasal dari versi self-hosted. Skala skor tiap model berbeda, jadi web app perlu kalibrasi sendiri.
+
+## Mode demo
+
+Tanpa environment variable, aplikasi tetap jalan: dokumen disimpan di memori, pencarian memakai kata kunci, dan jawaban berupa kalimat yang dikutip dari sumber. Header menampilkan "Demo mode". Riwayat dan feedback hilang saat server restart.
+
+## Deploy ke Vercel
+
+1. Impor repo ini di Vercel. `vercel.json` mendefinisikan dua [Services](https://vercel.com/docs/services) (masih beta): Next.js dan FastAPI di satu domain.
+2. Deploy. Aplikasi mulai dalam mode demo.
+3. Untuk pipeline penuh, isi variabel dari [`.env.example`](.env.example) di Project Settings lalu redeploy.
+4. Muat dokumen ke database sekali saja:
+
+```bash
+curl -X POST https://APLIKASIMU.vercel.app/api/admin/seed -H "X-API-Key: $ADMIN_API_KEY"
 ```
 
-## Endpoint
+## Kalibrasi
 
-| Endpoint | Fungsi |
-|---|---|
-| `POST /add_knowledge` | Unggah TXT atau PDF, di-chunk, lalu embedding-nya disimpan. Butuh header `X-API-Key`. |
-| `GET /search` | Tampilan debug: skor cosine dan skor reranker untuk sebuah query, dipakai untuk kalibrasi threshold. |
-| `POST /chat` | Menjawab pertanyaan. Diambil dari cache kalau pertanyaan yang sudah dinormalisasi pernah dijawab. |
-| `POST /react` | Like atau dislike sebuah jawaban. Dislike menghapus jawaban itu dari cache. |
-| `POST /regenerate` | Membuat jawaban baru (temperature 0,7) dan mengganti isi cache. |
-| `GET /all-reactions` | Data reaksi untuk dashboard. |
+```bash
+cd backend
+export GEMINI_API_KEY=... JINA_API_KEY=...
+python scripts/calibrate.py
+```
 
-## Hasil
+Masukkan `RERANK_THRESHOLD` yang disarankan ke Vercel. Sebelum itu nilai bawaannya 0,1 dan trace menandainya belum dikalibrasi.
+
+## Menjalankan di komputer
+
+```bash
+cd backend && pip install -r requirements-dev.txt && uvicorn main:app --port 8000
+cd frontend && npm install && npm run dev      # terminal kedua, http://localhost:3000
+cd backend && pytest
+```
+
+## Hasil terukur (versi self-hosted)
 
 Semua angka berasal dari notebook yang sudah dijalankan di GPU NVIDIA A100 40GB di Colab.
 
@@ -74,66 +100,25 @@ Dengan konteks hasil retrieval yang sama persis, prompt yang memberi model kalim
 
 Setelah jawaban garansi di cache diberi dislike, permintaan berikutnya dibuat ulang (tidak diambil dari cache), lalu `/regenerate` mengganti isi cache.
 
-### Dashboard reaksi
-
-![Reaksi per hari](images/reaction-dashboard.png)
-
-Hari tanpa reaksi diisi nol, supaya grafik tidak menarik garis melintasi hari yang kosong. Versi Streamlit-nya ada di `st_app.py`.
-
 ## Guardrail
 
-- **Keputusan menolak diambil reranker.** Pertanyaan dengan skor di bawah `RERANK_THRESHOLD` langsung mendapat kalimat penolakan tanpa memanggil LLM.
-- **Pembersihan jawaban.** Salinan pertanyaan di awal jawaban, kalimat yang berulang, dan kalimat terakhir yang terpotong oleh `max_tokens` dibuang. `repeat_penalty=1.15` mencegah model mengulang-ulang kalimat.
-- **Pemeriksaan angka.** Kalau jawaban memuat angka (harga, durasi, jumlah) yang tidak ada di konteks, jawaban diganti dengan kalimat penolakan dan tidak di-cache.
-- **Kebersihan cache.** Hanya jawaban substantif yang masuk cache. Penolakan, jawaban kosong, dan jawaban yang hanya mengulang pertanyaan tidak di-cache.
+- **Ditolak di gerbang:** tidak ada chunk di atas threshold berarti penolakan tetap, tanpa memanggil model.
+- **Ditolak oleh model:** di web app, model juga boleh menyatakan konteks tidak memuat jawaban.
+- **Pemeriksaan angka:** semua angka di jawaban harus ada di teks sumber. Jumlah yang diketik pelanggan boleh diulang, harga tidak.
+- **Kebersihan cache:** penolakan tidak di-cache, jawaban yang di-dislike dihapus.
+- **Endpoint publik:** pertanyaan maksimal 500 karakter dan 30 permintaan per menit per klien di tiap instance.
 
 ## Keterbatasan
 
-- Model kadang menambahkan informasi yang tidak ditanyakan: jawaban retur ikut menyebut garansi, dan jawaban tinta ikut mendaftar produk lain.
-- `repeat_penalty` mencegah jawaban berulang, tapi bisa memicu salah ketik kecil pada kata yang sering muncul (misalnya "retun" untuk "retur").
-- Pemeriksaan angka hanya memastikan angka itu *ada* di konteks, bukan apakah angka itu dipakai dengan benar.
-- Threshold reranker dikalibrasi dari sembilan pertanyaan. Pertanyaan diskon (0,0229) hanya sedikit di atas 0,01, jadi versi pertanyaan dengan kata-kata berbeda bisa tertolak.
-- Pada temperature 0 pun, prompt yang sama bisa menghasilkan jawaban berbeda antar-panggilan di GPU.
-- Cache hanya exact-match setelah normalisasi huruf dan spasi, jadi pertanyaan yang diparafrasekan tidak kena cache.
-- Hanya `/add_knowledge` yang dilindungi. Endpoint lainnya dan instance PostgreSQL di dalam Colab (password `postgres`, hilang saat runtime mati) hanya untuk latihan, bukan konfigurasi produksi.
-
-## Cara menjalankan
-
-**Di Colab:** buka `rag_service_fastapi_pgvector.ipynb` dengan runtime GPU, lalu jalankan dari atas ke bawah. Notebook ini menginstal PostgreSQL dan mem-build pgvector di dalam runtime, lalu menguji API dengan `TestClient` FastAPI. Unggah `data/katalog_produk_emerald.pdf` saat diminta, lalu isi `RERANK_THRESHOLD` dari tabel kalibrasi.
-
-**Di lokal** (butuh PostgreSQL dengan ekstensi pgvector):
-
-```bash
-pip install -r requirements.txt
-export DB_PASSWORD=...          # ditambah DB_NAME, DB_USER, DB_HOST, DB_PORT bila perlu
-export ADMIN_API_KEY=...        # wajib untuk /add_knowledge
-export RERANK_THRESHOLD=0.01
-python init_db.py
-uvicorn app:app --port 8000
-streamlit run st_app.py         # di terminal lain
-```
-
-Untuk inferensi di GPU, instal `llama-cpp-python` dengan `CMAKE_ARGS="-DGGML_CUDA=on"`.
-
-## File
-
-| File | Isi |
-|---|---|
-| `rag_service_fastapi_pgvector.ipynb` | Run lengkap di Colab, beserta output |
-| `app.py` | Aplikasi FastAPI |
-| `init_db.py` | Membuat database, tabel, dan index HNSW |
-| `config.py` | Pengaturan database dari environment variable |
-| `st_app.py` | Dashboard reaksi dengan Streamlit |
-| `data/katalog_produk_emerald.pdf` | Katalog produk sintetis |
+- Model hosted di web app belum dievaluasi pada set berlabel; yang terukur baru versi self-hosted.
+- Pemeriksaan angka hanya memastikan angkanya ada, bukan dipakai dengan benar.
+- Threshold reranker dikalibrasi pada sembilan pertanyaan, terlalu sedikit untuk digeneralisasi.
+- Cache hanya cocok persis, jadi parafrase tidak kena.
+- Mode demo hanya memahami susunan kata yang dekat dengan dokumen.
 
 ## Data
 
-- Tiga teks FAQ singkat (garansi, retur, pengiriman) yang ditulis langsung di notebook.
-- `data/katalog_produk_emerald.pdf`: katalog sintetis untuk perusahaan fiktif, dibuat khusus untuk proyek ini, berisi 17 produk kantor dan satu halaman ketentuan pembelian termasuk prosedur retur. Produk dan harganya tidak nyata.
-
-## Teknologi
-
-FastAPI · PostgreSQL 16 + pgvector 0.8.0 · llama-cpp-python (CUDA) · Llama 3.1 8B fine-tune bahasa Indonesia (GGUF) · nomic-embed-text-v1.5 · bge-reranker-v2-m3 · sentence-transformers · Streamlit · Google Colab
+Tiga teks FAQ pendek dan katalog PDF sintetis berisi 17 produk. Perusahaan, produk, dan harganya tidak nyata.
 
 ## Lisensi
 

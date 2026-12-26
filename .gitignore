@@ -19,3 +19,12 @@ models/
 
 # Local database data
 pgdata/
+
+# Web app
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.vercel/
+.pytest_cache/
+!.env.example
