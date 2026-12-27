@@ -1,19 +1,58 @@
-# Emerald RAG: a support bot that knows when not to answer
+<div align="center">
+
+<img src="docs/readme/header.svg" width="100%" alt="Emerald RAG: a support bot that knows when not to answer">
+
+<p>
+  <a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/emerald-rag@0a12390a902467c40232ea1589de758fe11bcf64/docs/demo.mp4"><img src="docs/readme/button-demo.svg" height="48" alt="Watch the demo (0:36)"></a>&nbsp;&nbsp;
+  <a href="https://rag-service-fastapi-pgvector.vercel.app"><img src="docs/readme/button-live.svg" height="48" alt="Open the live app"></a>
+</p>
+
+[![CI](https://github.com/arielshakaramiro/emerald-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/arielshakaramiro/emerald-rag/actions/workflows/ci.yml)
+[![Next.js 16](https://img.shields.io/badge/Next.js_16-07181c?logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-07181c?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![PostgreSQL + pgvector](https://img.shields.io/badge/PostgreSQL_%2B_pgvector-07181c?logo=postgresql&logoColor=white)](https://github.com/pgvector/pgvector)
+[![License: MIT](https://img.shields.io/badge/License-MIT-07181c)](LICENSE)
 
 [Bahasa Indonesia](README.id.md)
 
+</div>
+
+<br>
+
+<a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/emerald-rag@0a12390a902467c40232ea1589de758fe11bcf64/docs/demo.mp4"><img src="docs/readme/demo-loop.webp" width="100%" alt="Animated preview of Emerald RAG: a question, its scores and a refusal"></a>
+
+<p align="center"><sub>Silent preview. Click it, or the demo button, to watch with sound.</sub></p>
+
 Customer service RAG for a fictional office supply store, in Indonesian. FastAPI and pgvector retrieve, a reranker decides whether the documents cover the question, a language model answers, and a number check blocks prices or durations that are not in the source. The web console shows every score behind each decision.
 
-![Console](docs/console.png)
+## What you can do
 
-## What is in the app
-
-| Page | What it shows |
-|---|---|
-| Overview | The measured case for reranking: cosine similarity against reranker scores on nine questions |
-| Console | Chat with a live trace: retrieved chunks, scores, threshold, guardrail verdict and timings |
-| Knowledge | Every chunk the assistant may answer from, plus admin-only upload |
-| Analytics | Likes, dislikes and regenerations per day |
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/card-answer.jpg" alt="Get an answer with its source">
+<h3>Get an answer with its source</h3>
+An Indonesian question gets a short answer and the document it came from.
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/card-scores.jpg" alt="See every score">
+<h3>See every score</h3>
+Each retrieved chunk is plotted against the threshold.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/card-refusal.jpg" alt="Watch it refuse">
+<h3>Watch it refuse</h3>
+When nothing clears the gate, no language model is called.
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/card-calibration.jpg" alt="Compare the two scores">
+<h3>Compare the two scores</h3>
+Why cosine similarity alone did not work on the self-hosted run.
+</td>
+</tr>
+</table>
 
 ## Two ways to run the models
 
