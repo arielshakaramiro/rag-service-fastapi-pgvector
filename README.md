@@ -19,9 +19,9 @@
 
 <br>
 
-<a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/emerald-rag@0a12390a902467c40232ea1589de758fe11bcf64/docs/demo.mp4"><img src="docs/readme/demo-loop.webp" width="100%" alt="Animated preview of Emerald RAG: a question, its scores and a refusal"></a>
+https://github.com/user-attachments/assets/f5061cb6-9f87-408d-877a-185ffe248fe3
 
-<p align="center"><sub>Silent preview. Click it, or the demo button, to watch with sound.</sub></p>
+<p align="center"><sub>Press play, then unmute for sound.</sub></p>
 
 Customer service RAG for a fictional office supply store, in Indonesian. FastAPI and pgvector retrieve, a reranker decides whether the documents cover the question, a language model answers, and a number check blocks prices or durations that are not in the source. The web console shows every score behind each decision.
 
