@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-3 px-5 py-6 text-sm text-muted">
             <p>Emerald is a fictional company. Its products and prices are made up.</p>
             <p className="flex gap-5">
-              <a className="hover:text-text" href="https://github.com/arielshakaramiro/rag-service-fastapi-pgvector">Source on GitHub</a>
+              <a className="hover:text-text" href="https://github.com/arielshakaramiro/emerald-rag">Source on GitHub</a>
               <a className="hover:text-text" href="/api/docs">API reference</a>
               <span>Built by Muhammad Ariel Shakaramiro</span>
             </p>

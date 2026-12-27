@@ -1,19 +1,58 @@
-# Emerald RAG: bot customer service yang tahu kapan tidak menjawab
+<div align="center">
+
+<img src="docs/readme/header.svg" width="100%" alt="Emerald RAG: a support bot that knows when not to answer">
+
+<p>
+  <a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/emerald-rag@0a12390a902467c40232ea1589de758fe11bcf64/docs/demo.mp4"><img src="docs/readme/button-demo.svg" height="48" alt="Watch the demo (0:36)"></a>&nbsp;&nbsp;
+  <a href="https://rag-service-fastapi-pgvector.vercel.app"><img src="docs/readme/button-live.svg" height="48" alt="Open the live app"></a>
+</p>
+
+[![CI](https://github.com/arielshakaramiro/emerald-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/arielshakaramiro/emerald-rag/actions/workflows/ci.yml)
+[![Next.js 16](https://img.shields.io/badge/Next.js_16-07181c?logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-07181c?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![PostgreSQL + pgvector](https://img.shields.io/badge/PostgreSQL_%2B_pgvector-07181c?logo=postgresql&logoColor=white)](https://github.com/pgvector/pgvector)
+[![License: MIT](https://img.shields.io/badge/License-MIT-07181c)](LICENSE)
 
 [English](README.md)
 
+</div>
+
+<br>
+
+<a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/emerald-rag@0a12390a902467c40232ea1589de758fe11bcf64/docs/demo.mp4"><img src="docs/readme/demo-loop.webp" width="100%" alt="Animated preview of Emerald RAG: a question, its scores and a refusal"></a>
+
+<p align="center"><sub>Pratinjau tanpa suara. Klik gambar atau tombol demo untuk menonton dengan suara.</sub></p>
+
 RAG customer service untuk toko perlengkapan kantor fiktif, dalam Bahasa Indonesia. FastAPI dan pgvector mengambil kandidat, reranker memutuskan apakah dokumen mencakup pertanyaannya, model bahasa menjawab, lalu pemeriksaan angka memblokir harga atau durasi yang tidak ada di sumber. Konsol web menampilkan semua skor di balik setiap keputusan.
 
-![Konsol](docs/console.png)
+## Yang bisa dilakukan
 
-## Halaman
-
-| Halaman | Isi |
-|---|---|
-| Overview | Bukti terukur kenapa perlu reranking: cosine similarity dibanding skor reranker pada sembilan pertanyaan |
-| Console | Chat dengan trace langsung: chunk, skor, threshold, keputusan guardrail, dan waktu proses |
-| Knowledge | Semua chunk yang boleh dipakai untuk menjawab, plus unggah khusus admin |
-| Analytics | Like, dislike, dan regenerate per hari |
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/card-answer.jpg" alt="Jawaban beserta sumbernya">
+<h3>Jawaban beserta sumbernya</h3>
+Pertanyaan dijawab singkat, lengkap dengan dokumen asalnya.
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/card-scores.jpg" alt="Semua skor terlihat">
+<h3>Semua skor terlihat</h3>
+Setiap chunk yang diambil ditampilkan terhadap threshold.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/card-refusal.jpg" alt="Menolak dengan jelas">
+<h3>Menolak dengan jelas</h3>
+Kalau tidak ada yang lolos, model bahasa tidak dipanggil.
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/card-calibration.jpg" alt="Bandingkan dua skor">
+<h3>Bandingkan dua skor</h3>
+Kenapa cosine similarity saja tidak cukup pada versi self-hosted.
+</td>
+</tr>
+</table>
 
 ## Dua cara menjalankan model
 
