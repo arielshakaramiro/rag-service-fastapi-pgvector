@@ -3,7 +3,7 @@
 <img src="docs/readme/header.svg" width="100%" alt="Emerald RAG: a support bot that knows when not to answer">
 
 <p>
-  <a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/emerald-rag@0a12390a902467c40232ea1589de758fe11bcf64/docs/demo.mp4"><img src="docs/readme/button-demo.svg" height="48" alt="Watch the demo (0:36)"></a>&nbsp;&nbsp;
+  <a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/emerald-rag@3944be41880983294bbcfc4fb22a54d44403eb68/docs/demo.mp4"><img src="docs/readme/button-demo.svg" height="48" alt="Watch the demo (0:36)"></a>&nbsp;&nbsp;
   <a href="https://rag-service-fastapi-pgvector.vercel.app"><img src="docs/readme/button-live.svg" height="48" alt="Open the live app"></a>
 </p>
 
