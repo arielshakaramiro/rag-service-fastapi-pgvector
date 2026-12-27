@@ -19,9 +19,9 @@
 
 <br>
 
-<a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/emerald-rag@0a12390a902467c40232ea1589de758fe11bcf64/docs/demo.mp4"><img src="docs/readme/demo-loop.webp" width="100%" alt="Animated preview of Emerald RAG: a question, its scores and a refusal"></a>
+https://github.com/user-attachments/assets/f5061cb6-9f87-408d-877a-185ffe248fe3
 
-<p align="center"><sub>Pratinjau tanpa suara. Klik gambar atau tombol demo untuk menonton dengan suara.</sub></p>
+<p align="center"><sub>Tekan play, lalu nyalakan suaranya.</sub></p>
 
 RAG customer service untuk toko perlengkapan kantor fiktif, dalam Bahasa Indonesia. FastAPI dan pgvector mengambil kandidat, reranker memutuskan apakah dokumen mencakup pertanyaannya, model bahasa menjawab, lalu pemeriksaan angka memblokir harga atau durasi yang tidak ada di sumber. Konsol web menampilkan semua skor di balik setiap keputusan.
 
